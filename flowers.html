@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Love of My Life</title>
+    <!-- Tailwind CSS untuk styling UI yang minimalis dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Inter', sans-serif;
+            color: #f3f4f6;
+            touch-action: none;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            display: block;
+            position: relative;
+        }
+        /* Glassmorphism untuk tombol dan panel */
+        .glass-panel {
+            background: rgba(20, 20, 24, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        .glass-btn {
+            background: rgba(28, 28, 34, 0.75);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .glass-btn:hover {
+            background: rgba(45, 45, 55, 0.85);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+        .glass-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        .btn-active {
+            background: rgba(244, 114, 182, 0.2);
+            border-color: rgba(244, 114, 182, 0.55);
+            color: #fbcfe8;
+        }
+    </style>
+</head>
+<body>
+    <!-- Container Canvas Three.js -->
+    <div id="canvas-container"></div>
+
+    <!-- Judul di Pojok Kiri Atas -->
+    <div class="fixed top-5 left-5 sm:top-7 sm:left-7 z-10 pointer-events-none select-none">
+        <h1 class="text-lg sm:text-xl font-medium tracking-wide text-white/90 flex items-center gap-2 drop-shadow-md">
+            <span>To. my bebe</span>
+            <span class="text-pink-300 text-base"></span>
+        </h1>
+        <p class="text-xs text-white/45 mt-0.5 font-light tracking-wider">I Love You Today, Tomorrow, and Forever</p>
+    </div>
+
+    <!-- Kontrol UI Minimalis di Bagian Bawah -->
+    <div class="fixed bottom-5 inset-x-0 px-4 sm:px-7 z-10 flex flex-col sm:flex-row items-center justify-between gap-3 pointer-events-none">
+        
+        <!-- Petunjuk Navigasi (Kiri Bawah) -->
+        <div class="hidden sm:flex items-center gap-2 text-xs text-white/45 font-light tracking-wide select-none">
+            <span>Drag: putar</span>
+            <span class="opacity-40">|</span>
+            <span>Scroll: zoom</span>
+        </div>
+
+        <!-- Tombol Aksi Utama (Tengah Bawah) -->
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+            <button id="btn-shuffle" class="glass-btn px-4 py-2.5 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white/90 flex items-center gap-2 cursor-pointer shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-pink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 3 21 3 21 8"></polyline>
+                    <line x1="4" y1="20" x2="21" y2="3"></line>
+                    <polyline points="21 16 21 21 16 21"></polyline>
+                    <line x1="15" y1="15" x2="21" y2="21"></line>
+                    <line x1="4" y1="4" x2="9" y2="9"></line>
+                </svg>
+                <span>Acak susunan</span>
+            </button>
+
+            <button id="btn-rotate" class="glass-btn btn-active px-4 py-2.5 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer shadow-lg">
+                <svg id="icon-rotate" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="4" width="4" height="16"></rect>
+                    <rect x="14" y="4" width="4" height="16"></rect>
+                </svg>
+                <span id="text-rotate">Hentikan putaran</span>
+            </button>
+        </div>
+
+        <!-- Indikator Jumlah Voxel & Hint Mobile (Kanan Bawah) -->
+        <div class="flex items-center gap-3 text-xs font-mono text-white/50 select-none">
+            <span class="sm:hidden text-white/40 font-sans">Geser: putar • Cubit: zoom</span>
+            <span id="voxel-count" class="glass-panel px-3 py-1 rounded-full text-white/75 tracking-tight">0 voxel</span>
+        </div>
+    </div>
+
+    <!-- Three.js dan OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        /**
+         * Aplikasi Web 3D Buket Bunga Voxel
+         * Menggunakan Three.js InstancedMesh untuk performa tinggi (60 FPS).
+         */
+
+        // --- Inisialisasi Scene, Camera, Renderer ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#050505');
+        // Kabut tipis gelap untuk menambah kedalaman visual
+        scene.fog = new THREE.Fog('#050505', 90, 220);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 500);
+        camera.position.set(0, 28, 76);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        // --- Kontrol Kamera Interaktif (OrbitControls) ---
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 4, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.25;
+        controls.minDistance = 28;
+        controls.maxDistance = 140;
+        controls.maxPolarAngle = Math.PI * 0.85;
+        controls.update();
+
+        // --- Pencahayaan Artistik ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xfff5eb, 0x1a1a2e, 0.55);
+        hemiLight.position.set(0, 60, 0);
+        scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xfff3e0, 1.05);
+        keyLight.position.set(35, 55, 40);
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xd8b4fe, 0.45);
+        fillLight.position.set(-40, 20, -25);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0xfda4af, 0.4);
+        rimLight.position.set(0, -15, -45);
+        scene.add(rimLight);
+
+        // --- Grup Utama Buket ---
+        const bouquetGroup = new THREE.Group();
+        scene.add(bouquetGroup);
+
+        let voxelMesh = null;
+        const voxelGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+        const voxelMat = new THREE.MeshStandardMaterial({
+            roughness: 0.62,
+            metalness: 0.05
+        });
+
+        // --- Helper Random dengan Seed (PRNG) ---
+        function mulberry32(seed) {
+            return function() {
+                let t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // Helper variasi warna (shading) acak agar tekstur voxel lebih hidup
+        function shadeColor(hex, factor) {
+            const c = new THREE.Color(hex);
+            c.r = Math.min(1, Math.max(0, c.r * factor));
+            c.g = Math.min(1, Math.max(0, c.g * factor));
+            c.b = Math.min(1, Math.max(0, c.b * factor));
+            return c;
+        }
+
+        // Palet Warna
+        const PALETTES = {
+            wrapBase: ['#f5efe6', '#efe5d8', '#faf5ee', '#ede2d2'],
+            wrapPink: ['#f472b6', '#ec4899', '#f9a8d4', '#e879a8'],
+            stems: ['#2d6a4f', '#40916c', '#1b4332', '#52b788'],
+            leaves: ['#2d6a4f', '#40916c', '#52b788', '#74c69d', '#347a57'],
+            whitePetal: ['#ffffff', '#fefae0', '#f8f9fa', '#fff8eb'],
+            yellowCenter: ['#f59e0b', '#fbbf24', '#d97706', '#78350f'],
+            roseRed: ['#dc2626', '#ef4444', '#b91c1c', '#f43f5e'],
+            flowerPink: ['#f472b6', '#fb7185', '#f9a8d4', '#ec4899'],
+            flowerYellow: ['#facc15', '#fbbf24', '#f59e0b', '#fde047'],
+            flowerOrange: ['#fb923c', '#f97316', '#fdba74', '#ea580c'],
+            babyBreath: ['#fefce8', '#ffffff', '#fce7f3', '#fef3c7']
+        };
+
+        /**
+         * Membangun ulang seluruh buket bunga voxel secara prosedural
+         */
+        function buildBouquet(seed) {
+            const rand = mulberry32(seed);
+            const voxelMap = new Map();
+
+            const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+            const setVoxel = (x, y, z, colorHex, shadeRange = 0.14) => {
+                const ix = Math.round(x);
+                const iy = Math.round(y);
+                const iz = Math.round(z);
+                const key = `${ix},${iy},${iz}`;
+                const factor = 1 + (rand() - 0.5) * shadeRange;
+                voxelMap.set(key, { x: ix, y: iy, z: iz, color: shadeColor(colorHex, factor) });
+            };
+
+            const setSphere = (cx, cy, cz, r, colorHex, density = 1.0) => {
+                const rCeil = Math.ceil(r);
+                for (let dx = -rCeil; dx <= rCeil; dx++) {
+                    for (let dy = -rCeil; dy <= rCeil; dy++) {
+                        for (let dz = -rCeil; dz <= rCeil; dz++) {
+                            if (dx * dx + dy * dy + dz * dz <= r * r) {
+                                if (density >= 1 || rand() <= density) {
+                                    setVoxel(cx + dx, cy + dy, cz + dz, colorHex);
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            // 1. Batang bawah yang muncul di ujung kerucut
+            for (let y = -28; y <= -16; y++) {
+                const rad = 2.6 + (y + 28) * 0.06;
+                for (let x = -4; x <= 4; x++) {
+                    for (let z = -4; z <= 4; z++) {
+                        const d = Math.hypot(x, z);
+                        if (d <= rad && (d >= rad - 1.5 || y === -28)) {
+                            setVoxel(x, y, z, pick(PALETTES.stems), 0.18);
+                        }
+                    }
+                }
+            }
+
+            // 2. Kertas pembungkus (Wrapping) berbentuk kerucut putih krem + aksen lipatan pink
+            const wrapBottomY = -20;
+            const wrapTopY = 5;
+            for (let y = wrapBottomY; y <= wrapTopY; y++) {
+                const t = (y - wrapBottomY) / (wrapTopY - wrapBottomY); // 0 di bawah, 1 di atas
+                const baseRadius = 2.7 + Math.pow(t, 1.08) * 14.8;
+                const steps = Math.max(24, Math.floor(baseRadius * 9));
+
+                for (let i = 0; i < steps; i++) {
+                    const ang = (i / steps) * Math.PI * 2;
+                    // Efek lipatan kertas berombak alami
+                    const pleat = Math.sin(ang * 7 + seed * 0.5) * (0.4 + t * 0.9) + Math.cos(ang * 3) * 0.5;
+                    const r = baseRadius + pleat;
+
+                    const x = Math.cos(ang) * r;
+                    const z = Math.sin(ang) * r;
+
+                    // Bagian bawah atau lipatan atas diberi aksen pink
+                    let col = pick(PALETTES.wrapBase);
+                    if (t < 0.24) {
+                        // Aksen pita / lipatan pink di bagian bawah kerucut
+                        const ribbonWave = Math.sin(ang * 2) * 0.03;
+                        if (t > 0.06 + ribbonWave && t < 0.21 + ribbonWave) {
+                            col = pick(PALETTES.wrapPink);
+                        }
+                    } else if (t > 0.91) {
+                        // Aksen tepi pink manis di mulut kertas pembungkus
+                        col = pick(PALETTES.wrapPink);
+                    }
+
+                    // Ketebalan dinding kertas (2 lapis voxel)
+                    setVoxel(x, y, z, col, 0.1);
+                    setVoxel(Math.cos(ang) * (r - 0.9), y, Math.sin(ang) * (r - 0.9), col, 0.12);
+                }
+            }
+
+            // Pita simpul (bow) pink di bagian depan bawah
+            const bowY = -14.5;
+            const bowZ = 6.2;
+            setSphere(0, bowY, bowZ, 1.6, '#ec4899');
+            // Sayap pita kiri & kanan
+            for (let side of [-1, 1]) {
+                for (let u = 0; u <= 4.5; u += 0.65) {
+                    const by = bowY + Math.sin(u * 0.6) * 1.3;
+                    const bx = side * (1.2 + u);
+                    const bz = bowZ - u * 0.18;
+                    setSphere(bx, by, bz, 0.95, pick(PALETTES.wrapPink));
+                }
+                // Ekor pita menjuntai ke bawah
+                for (let d = 0; d <= 5.5; d += 0.7) {
+                    const tx = side * (1.1 + d * 0.35 + Math.sin(d * 0.8) * 0.25);
+                    const ty = bowY - 1.1 - d;
+                    const tz = bowZ + d * 0.12;
+                    setSphere(tx, ty, tz, 0.75, pick(PALETTES.wrapPink));
+                }
+            }
+
+            // 3. Basis kubah dedaunan hijau di dalam mulut kerucut
+            const domeCenterY = 4;
+            const domeR = 14.5;
+            for (let i = 0; i < 420; i++) {
+                const u = rand();
+                const v = rand();
+                const theta = u * 2 * Math.PI;
+                const phi = Math.acos(1 - v * 0.82); // Setengah bola atas
+                const r = domeR * (0.55 + rand() * 0.42);
+                const x = r * Math.sin(phi) * Math.cos(theta);
+                const y = domeCenterY + r * Math.cos(phi) * 0.88;
+                const z = r * Math.sin(phi) * Math.sin(theta);
+                if (y > 2) {
+                    setSphere(x, y, z, 1.2 + rand() * 0.8, pick(PALETTES.leaves), 0.85);
+                }
+            }
+
+            // --- Fungsi Pembuat Berbagai Jenis Bunga ---
+
+            // Helper membuat basis koordinat lokal dari normal permukaan kubah
+            function getBasis(normal) {
+                const up = Math.abs(normal.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                const t1 = new THREE.Vector3().crossVectors(normal, up).normalize();
+                const t2 = new THREE.Vector3().crossVectors(normal, t1).normalize();
+                return { t1, t2 };
+            }
+
+            // A. Bunga Aster / Daisy Putih Besar dengan tengah kuning/cokelat
+            function addDaisy(pos, normal, scale = 1.0) {
+                const { t1, t2 } = getBasis(normal);
+                const petalCount = 7 + Math.floor(rand() * 3);
+                const petalLen = 5.2 * scale;
+                const petalWidth = 1.45 * scale;
+                const rotOffset = rand() * Math.PI * 2;
+
+                // Kelopak putih
+                for (let p = 0; p < petalCount; p++) {
+                    const ang = (p / petalCount) * Math.PI * 2 + rotOffset;
+                    const dir = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang));
+                    const perp = t1.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(t2, Math.cos(ang));
+
+                    for (let r = 1.4; r <= petalLen; r += 0.65) {
+                        const w = petalWidth * Math.sin((r / petalLen) * Math.PI);
+                        const lift = Math.sin((r / petalLen) * Math.PI) * 0.8 - (r / petalLen) * 0.4;
+                        for (let s = -w; s <= w; s += 0.65) {
+                            const pt = pos.clone()
+                                .addScaledVector(dir, r)
+                                .addScaledVector(perp, s)
+                                .addScaledVector(normal, lift);
+                            setVoxel(pt.x, pt.y, pt.z, pick(PALETTES.whitePetal), 0.08);
+                        }
+                    }
+                }
+                // Tengah kuning/cokelat
+                const centerCol = rand() > 0.35 ? pick(['#f59e0b', '#fbbf24']) : '#78350f';
+                setSphere(pos.x + normal.x * 0.8, pos.y + normal.y * 0.8, pos.z + normal.z * 0.8, 1.9 * scale, centerCol);
+            }
+
+            // B. Bunga Mawar / Rose Berlapis (Merah, Pink, Kuning, Oranye)
+            function addRose(pos, normal, colorPalette, scale = 1.0) {
+                const { t1, t2 } = getBasis(normal);
+                const layers = 4;
+                for (let l = 1; l <= layers; l++) {
+                    const r = l * 1.15 * scale;
+                    const h = (layers - l) * 0.55 * scale;
+                    const count = Math.floor(6 + l * 4);
+                    for (let i = 0; i < count; i++) {
+                        const ang = (i / count) * Math.PI * 2 + l * 0.7;
+                        const dir = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang));
+                        const pt = pos.clone().addScaledVector(dir, r).addScaledVector(normal, h + Math.sin(ang * 3) * 0.25);
+                        setSphere(pt.x, pt.y, pt.z, (0.95 + (l === 1 ? 0.2 : 0)) * scale, pick(colorPalette));
+                    }
+                }
+                // Inti mawar lebih gelap
+                setSphere(pos.x + normal.x * 1.6 * scale, pos.y + normal.y * 1.6 * scale, pos.z + normal.z * 1.6 * scale, 1.1 * scale, colorPalette[2] || colorPalette[0]);
+            }
+
+            // C. Ranting & Bunga Kecil (Baby's Breath / Filler)
+            function addFillerSprig(pos, normal) {
+                const len = 3.5 + rand() * 3.5;
+                const col = pick(PALETTES.babyBreath);
+                for (let s = 0; s <= len; s += 0.8) {
+                    const pt = pos.clone().addScaledVector(normal, s);
+                    setVoxel(pt.x, pt.y, pt.z, pick(PALETTES.stems), 0.15);
+                }
+                const tip = pos.clone().addScaledVector(normal, len);
+                setSphere(tip.x, tip.y, tip.z, 0.9, col);
+            }
+
+            // 4. Penempatan Bunga Utama secara merata di permukaan kubah (Fibonacci Sphere)
+            const flowerSlots = 22 + Math.floor(rand() * 5);
+            const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+            for (let i = 0; i < flowerSlots; i++) {
+                // Sebarkan di kubah atas
+                const t = i / (flowerSlots - 1);
+                const yFrac = 0.18 + t * 0.82;
+                const phi = Math.acos(yFrac);
+                const theta = goldenAngle * i + seed * 1.7;
+
+                const r = domeR + 0.8 + (rand() - 0.5) * 1.6;
+                const normal = new THREE.Vector3(
+                    Math.sin(phi) * Math.cos(theta),
+                    Math.cos(phi),
+                    Math.sin(phi) * Math.sin(theta)
+                ).normalize();
+
+                const pos = new THREE.Vector3(
+                    normal.x * r,
+                    domeCenterY + normal.y * r * 0.9,
+                    normal.z * r
+                );
+
+                // Pastikan sebagian besar daisy putih berada di area depan/atas agar ikonik
+                const roll = rand();
+                if (i < 3 || roll < 0.28) {
+                    addDaisy(pos, normal, 0.85 + rand() * 0.28);
+                } else if (roll < 0.52) {
+                    addRose(pos, normal, PALETTES.roseRed, 0.85 + rand() * 0.25);
+                } else if (roll < 0.72) {
+                    addRose(pos, normal, PALETTES.flowerPink, 0.8 + rand() * 0.25);
+                } else if (roll < 0.88) {
+                    addRose(pos, normal, PALETTES.flowerYellow, 0.8 + rand() * 0.25);
+                } else {
+                    addRose(pos, normal, PALETTES.flowerOrange, 0.8 + rand() * 0.22);
+                }
+            }
+
+            // 5. Tambahkan ranting-ranting dan kuncup kecil (baby's breath) di sela-sela
+            for (let i = 0; i < 32; i++) {
+                const u = rand();
+                const v = rand();
+                const theta = u * 2 * Math.PI;
+                const phi = Math.acos(0.15 + v * 0.85);
+                const normal = new THREE.Vector3(
+                    Math.sin(phi) * Math.cos(theta),
+                    Math.cos(phi),
+                    Math.sin(phi) * Math.sin(theta)
+                ).normalize();
+                const pos = new THREE.Vector3(
+                    normal.x * (domeR + 0.2),
+                    domeCenterY + normal.y * (domeR * 0.88),
+                    normal.z * (domeR + 0.2)
+                );
+                addFillerSprig(pos, normal);
+            }
+
+            // 6. Hapus InstancedMesh lama dan buat yang baru
+            if (voxelMesh) {
+                bouquetGroup.remove(voxelMesh);
+                voxelMesh.dispose();
+            }
+
+            const count = voxelMap.size;
+            voxelMesh = new THREE.InstancedMesh(voxelGeo, voxelMat, count);
+            voxelMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+
+            const dummy = new THREE.Object3D();
+            let idx = 0;
+            for (const v of voxelMap.values()) {
+                dummy.position.set(v.x, v.y, v.z);
+                dummy.updateMatrix();
+                voxelMesh.setMatrixAt(idx, dummy.matrix);
+                voxelMesh.setColorAt(idx, v.color);
+                idx++;
+            }
+
+            voxelMesh.instanceMatrix.needsUpdate = true;
+            if (voxelMesh.instanceColor) voxelMesh.instanceColor.needsUpdate = true;
+
+            bouquetGroup.add(voxelMesh);
+
+            // Perbarui indikator jumlah voxel di UI
+            document.getElementById('voxel-count').textContent = `${count.toLocaleString('en-US')} voxel`;
+        }
+
+        // --- Interaksi Tombol UI ---
+        let currentSeed = 1042;
+        const btnShuffle = document.getElementById('btn-shuffle');
+        const btnRotate = document.getElementById('btn-rotate');
+        const textRotate = document.getElementById('text-rotate');
+        const iconRotate = document.getElementById('icon-rotate');
+
+        btnShuffle.addEventListener('click', () => {
+            currentSeed = Math.floor(Math.random() * 999999);
+            buildBouquet(currentSeed);
+            // Efek animasi pop kecil saat mengacak
+            bouquetGroup.scale.set(0.92, 0.92, 0.92);
+        });
+
+        btnRotate.addEventListener('click', () => {
+            controls.autoRotate = !controls.autoRotate;
+            if (controls.autoRotate) {
+                btnRotate.classList.add('btn-active');
+                textRotate.textContent = 'Hentikan putaran';
+                iconRotate.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+            } else {
+                btnRotate.classList.remove('btn-active');
+                textRotate.textContent = 'Putar';
+                iconRotate.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"></polygon>`;
+            }
+        });
+
+        // --- Penanganan Resize Layar ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- Loop Animasi Utama ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+
+            // Efek melayang sangat halus (breathing)
+            bouquetGroup.position.y = Math.sin(elapsed * 1.1) * 0.6;
+            // Smooth spring-back scale setelah tombol Acak susunan ditekan
+            bouquetGroup.scale.lerp(new THREE.Vector3(1, 1, 1), 0.12);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Bangun buket pertama kali & mulai animasi saat halaman siap
+        window.onload = function () {
+            buildBouquet(currentSeed);
+            animate();
+        };
+    </script>
+</body>
+</html>
